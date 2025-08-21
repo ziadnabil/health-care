@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PATIENT
+  DOCTOR
+  FINANCE
+}
+
+enum VisitStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  hashedPassword String
+  fullName       String
+  role           UserRole
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relationships
+  patientVisits Visit[] @relation("PatientVisits")
+  doctorVisits  Visit[] @relation("DoctorVisits")
+
+  @@index([fullName])
+  @@map("users")
+}
+
+model Visit {
+  id          String      @id @default(cuid())
+  patientId   String
+  doctorId    String
+  status      VisitStatus @default(SCHEDULED)
+  scheduledAt DateTime
+  startedAt   DateTime?
+  endedAt     DateTime?
+  totalAmount Decimal     @default(0) @db.Decimal(12, 2)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relationships
+  patient    User        @relation("PatientVisits", fields: [patientId], references: [id], onDelete: Restrict)
+  doctor     User        @relation("DoctorVisits", fields: [doctorId], references: [id], onDelete: Restrict)
+  treatments Treatment[]
+
+  // Constraints
+  // Note: Partial unique index for one IN_PROGRESS visit per doctor is handled in SQL migration
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@map("visits")
+}
+
+model Treatment {
+  id        String   @id @default(cuid())
+  visitId   String
+  name      String
+  quantity  Int      @default(1)
+  unitPrice Decimal  @db.Decimal(12, 2)
+  lineTotal Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  // Constraints
+  @@index([visitId])
+  @@map("treatments")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
